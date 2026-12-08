@@ -14,6 +14,10 @@ AI(Claude Code)와 함께 **월드 오브 탱크(WoT) 클라이언트 모드**�
 | [tools/setup-python27.ps1](tools/setup-python27.ps1) | 설치 없이 Python 2.7을 받아 오는 스크립트 (Windows) |
 | [tools/fetch-client-source.ps1](tools/fetch-client-source.ps1) | 참고용 클라이언트 소스를 필요한 폴더만 받아 오는 스크립트 |
 | [mods/hello_world](mods/hello_world) | 로그 한 줄만 남기는 최소 예제 모드 (빌드 확인용) |
+| [.claude/skills/wot-mod-dev](.claude/skills/wot-mod-dev/SKILL.md) | Claude Code용 스킬: 위 작업 순서와 규칙을 AI가 자동으로 따르게 함 |
+
+### Claude Code 스킬로 쓰기
+이 저장소를 열고 작업하면 `wot-mod-dev` 스킬이 자동으로 잡힙니다. 다른 프로젝트에서 쓰려면 `.claude/skills/wot-mod-dev` 폴더를 그 프로젝트의 `.claude/skills/`(또는 `~/.claude/skills/`)에 복사하고, `tools/` 폴더도 함께 가져가세요. (English: copy the `wot-mod-dev` skill folder and `tools/` into your project.)
 
 ## 빠른 시작 (Windows / PowerShell)
 ```powershell
