@@ -1,0 +1,6 @@
+ref/
+tools/py27/
+tools/_download/
+build/
+dist/
+*.pyc

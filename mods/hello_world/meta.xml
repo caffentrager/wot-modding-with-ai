@@ -1,0 +1,6 @@
+<root>
+    <id>example.HelloWorld</id>
+    <version>{{VERSION}}</version>
+    <name>Hello World example</name>
+    <description>Minimal WoT client mod: writes one line to python.log.</description>
+</root>
