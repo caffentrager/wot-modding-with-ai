@@ -1,4 +1,5 @@
 """Build and validate mods using repository-local Windows runtimes."""
+import os
 import re
 import shutil
 import subprocess
@@ -34,6 +35,7 @@ def build_all():
 
 
 if __name__ == '__main__':
+    os.environ['TMP'] = os.environ['TEMP'] = str(TOOLS / '.wot-local')
     if sys.argv[1:] == ['--templates']:
         build_all()
     elif len(sys.argv) == 3:
