@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Refresh local WoT indexes after a game patch."""
-import argparse, fcntl, hashlib, os, shutil, sqlite3, subprocess, tempfile
+import argparse, hashlib, os, shutil, sqlite3, subprocess, sys, tempfile
 from pathlib import Path
 from contextlib import closing
 
@@ -19,7 +19,7 @@ def digest(path):
 
 def valid(folder, sha, full=False):
     try:
-        if not all((folder/name).stat().st_size for name in outputs):
+        if not all((folder/name).stat().st_size or name == 'classes.jsonl' for name in outputs):
             return False
         if any(sha not in (folder/name).read_text() for name in ['summary.md','relations.md']):
             return False
@@ -31,6 +31,8 @@ def valid(folder, sha, full=False):
                 count=db.execute(query).fetchone()[0]
                 if name=='functions.sqlite':
                     total=count
+                    if not (folder/'classes.jsonl').stat().st_size and db.execute('select count(*) from classes').fetchone()[0]:
+                        return False
                 elif not count or count!=total or db.execute('select sha256 from metadata').fetchone()!=(sha,):
                     return False
         return True
@@ -86,8 +88,16 @@ def main():
     elif pkg.suffix.lower()=='.wotmod':
         parser.error('외부 모드에는 --mod NAME을 지정하세요')
     with (root/'.update.lock').open('a') as lock:
-        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError: raise SystemExit('이미 갱신 작업이 실행 중입니다.')
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError):
+            raise SystemExit('이미 갱신 작업이 실행 중입니다.')
         sha=digest(pkg)
         print(pkg.name,'SHA-256:',sha,flush=True)
         if not args.force and valid(root,sha):
@@ -105,9 +115,14 @@ def main():
             if digest(snap)!=sha: raise SystemExit('복사 중 원본 변경. 패치 완료 후 다시 실행하세요.')
             env=dict(os.environ)
             env.pop('PYTHONOPTIMIZE',None)
-            for step in ('rebuild.sh','relations.sh'):
-                print('실행:',step,flush=True)
-                subprocess.run([str(stage/step),str(snap)],cwd=stage,check=True,env=env)
+            if os.name == 'nt':
+                runner = source.parent / 'windows' / 'build_index.py'
+                subprocess.run([sys.executable, '-IB', '-X', 'utf8', str(runner), str(snap)],
+                               cwd=stage, check=True, env=env)
+            else:
+                for step in ('rebuild.sh','relations.sh'):
+                    print('실행:',step,flush=True)
+                    subprocess.run([str(stage/step),str(snap)],cwd=stage,check=True,env=env)
             if not valid(stage,sha,full=True) or digest(pkg)!=sha:
                 raise SystemExit('검증 실패 또는 원본 변경. 기존 결과를 유지합니다.')
             publish(stage)

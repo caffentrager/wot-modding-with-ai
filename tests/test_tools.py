@@ -1,4 +1,5 @@
 from pathlib import Path
+from contextlib import closing
 import json,runpy,sys,tempfile,types,unittest,zipfile,subprocess,sqlite3
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
@@ -69,7 +70,7 @@ class ToolTests(unittest.TestCase):
             for k in ('old','new'):
                 folder=Path(tmp)/k
                 folder.mkdir()
-                with sqlite3.connect(folder/'functions.sqlite') as db:
+                with closing(sqlite3.connect(folder/'functions.sqlite')) as db, db:
                     db.execute('create table functions(path,qualified_name,parameters,names,line)')
                     db.execute("insert into functions values('p','abc',?,'',0)",(k,))
             data=json.loads(subprocess.check_output([sys.executable,ROOT/'tools/wot-index/diff.py',Path(tmp)/'old',Path(tmp)/'new']))
