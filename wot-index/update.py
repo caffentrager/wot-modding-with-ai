@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Refresh local WoT indexes after a game patch."""
+import argparse, fcntl, hashlib, os, shutil, sqlite3, subprocess, tempfile
+from pathlib import Path
+from contextlib import closing
+
+root = Path(__file__).resolve().parent
+default = '/run/media/choi/새 볼륨2/Wargaming.net/World_of_Tanks_ASIA/res/packages/scripts.pkg'
+outputs = 'raw.jsonl classes.jsonl functions.sqlite primary.csv secondary.csv battle.csv summary.md code.tmp relations.sqlite linked.csv relations.md'.split()
+tools = 'rebuild.sh relations.sh extract.py classify.py dump27.py relations.py report.py'.split()
+
+def digest(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f,'sha256').hexdigest()
+
+def valid(folder, sha, full=False):
+    try:
+        if not all((folder/name).stat().st_size for name in outputs):
+            return False
+        if any(sha not in (folder/name).read_text() for name in ['summary.md','relations.md']):
+            return False
+        for name, query in [('functions.sqlite','select count(*) from functions'),
+                            ('relations.sqlite',"select count(*) from nodes where kind='function'")]:
+            with closing(sqlite3.connect((folder/name).as_uri()+'?mode=ro',uri=True)) as db:
+                if full and db.execute('pragma integrity_check').fetchone()!=('ok',):
+                    return False
+                count=db.execute(query).fetchone()[0]
+                if name=='functions.sqlite':
+                    total=count
+                elif not count or count!=total or db.execute('select sha256 from metadata').fetchone()!=(sha,):
+                    return False
+        return True
+    except (OSError,sqlite3.Error,UnicodeError):
+        return False
+
+def publish(stage):
+    # Preserve the prior files by hard link before replacing any names.
+    backup=Path(tempfile.mkdtemp(prefix='previous-',dir=root))
+    for name in outputs:
+        if (root/name).is_file():
+            os.link(root/name,backup/name)
+    done=[]
+    try:
+        for name in outputs:
+            (stage/name).replace(root/name)
+            done.append(name)
+    except BaseException:
+        for name in reversed(done):
+            if (backup/name).exists():
+                (backup/name).replace(root/name)
+            else:
+                (root/name).replace(stage/name)
+        raise
+    print('이전 결과 보관:',backup)
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('package',nargs='?',default=default,type=Path)
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--check',action='store_true',help='상태만 확인')
+    mode.add_argument('--force',action='store_true',help='변경이 없어도 재구축')
+    args=parser.parse_args()
+    pkg=args.package.resolve()
+    if not pkg.is_file():
+        raise SystemExit('패키지 경로와 드라이브 연결을 확인하세요: '+str(pkg))
+    with (root/'.update.lock').open('a') as lock:
+        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError: raise SystemExit('이미 갱신 작업이 실행 중입니다.')
+        sha=digest(pkg)
+        print('scripts.pkg SHA-256:',sha,flush=True)
+        if not args.force and valid(root,sha):
+            print('현재 패키지와 일치합니다. 재구축 생략.')
+            return
+        if args.check:
+            print('갱신이 필요합니다.')
+            raise SystemExit(1)
+        with tempfile.TemporaryDirectory(prefix='.wot-stage-',dir=root.parent) as tmp:
+            stage=Path(tmp)
+            for name in tools:
+                shutil.copy2(root/name,stage/name)
+            snap=stage/'scripts.pkg'
+            shutil.copyfile(pkg,snap)
+            if digest(snap)!=sha: raise SystemExit('복사 중 원본 변경. 패치 완료 후 다시 실행하세요.')
+            env=dict(os.environ)
+            env.pop('PYTHONOPTIMIZE',None)
+            for step in ('rebuild.sh','relations.sh'):
+                print('실행:',step,flush=True)
+                subprocess.run([str(stage/step),str(snap)],cwd=stage,check=True,env=env)
+            if not valid(stage,sha,full=True) or digest(pkg)!=sha:
+                raise SystemExit('검증 실패 또는 원본 변경. 기존 결과를 유지합니다.')
+            publish(stage)
+            print('1~4단계 갱신 완료')
+
+if __name__=='__main__':
+    main()
