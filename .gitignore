@@ -1,0 +1,14 @@
+# Generated indexes, exports and reports
+*.sqlite*
+*.csv
+*.jsonl
+*.tmp
+*.build
+/summary.md
+/relations.md
+/previous-*/
+/.update.lock
+# Local game resources and caches
+*.pkg
+*.pyc
+__pycache__/

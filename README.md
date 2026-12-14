@@ -1,0 +1,49 @@
+# WoT ASIA 2.4.2.1 함수 카탈로그
+
+summary.md에 입력 패키지의 해시와 집계가 있습니다. functions.sqlite의 functions와 classes 테이블에서 각각 함수와 클래스 정의를 검색할 수 있습니다. CSV는 UTF-8 BOM 형식입니다. battle.csv는 primary.csv 안의 전투·차량·리플레이 항목만 담습니다.
+
+- path와 line은 패키지 내부 경로와 코드 객체의 시작 줄입니다. qualified_name은 중첩 함수까지 포함한 이름입니다.
+- parameters는 선언 순서의 인자 이름입니다. 기본값과 타입은 추출하지 않았습니다.
+- names는 co_names입니다. 전역 이름, 속성, 저장 대상과 가져온 이름 등이 섞여 있어 호출 여부나 읽기·쓰기를 확정할 수 없습니다.
+- locals는 인자를 뺀 지역 이름입니다. freevars와 cellvars는 각각 바깥 스코프에서 참조한 이름과 내부 함수가 공유하는 이름입니다.
+- raw.jsonl의 배열 순서는 path, line, class_name, qualified_name, name, parameters, names, freevars, cellvars, locals입니다. classes.jsonl은 path, line, qualified_name, names 순서입니다.
+- 이름 있는 중첩 함수와 메서드를 포함합니다. 모듈, 람다, 생성식 등은 제외합니다. 클래스는 Python 2.7 클래스 본문의 이름 테이블을 기준으로 분리했습니다.
+- 분류는 classify.py의 경로 규칙으로 정합니다. secondary에도 UI 연결에 필요한 코드가 있습니다. 실제 실행 빈도나 사용 여부를 측정한 결과는 아닙니다.
+
+분류만 변경하려면 이 폴더에서 python3 classify.py /경로/scripts.pkg 를 같은 패키지로 실행합니다. 전체 갱신은 ./rebuild.sh 또는 ./rebuild.sh /경로/scripts.pkg 로 진행합니다. 기존 결과를 교체하므로 이전 버전을 보관하려면 먼저 복사합니다.
+
+## 3~4단계 디스어셈블과 호출 관계
+
+같은 폴더에서 다음 명령으로 검색합니다. ID는 이번 패키지 기준이며 업데이트하면 바뀔 수 있습니다.
+
+```bash
+python3 lookup.py find ArmorFlashlightBattleController._setSettings
+python3 lookup.py in 34611
+python3 lookup.py out 34611
+python3 lookup.py asm 34611
+python3 lookup.py symbol getConfig
+python3 lookup.py candidates 34611 -n 20
+```
+
+- find는 전체 이름 부분 검색, in은 들어오는 단일 추정 연결, out은 미확정 포함 전체 명시적 호출, asm은 명령어 목록입니다. symbol은 마지막 이름이 일치하는 호출 위치, candidates는 이름만 일치하는 정의 목록입니다. 기본 40행, -n -1은 전체입니다.
+- relations.sqlite의 nodes에는 모든 코드 객체가 있습니다. 함수의 function_id는 같은 분석본 functions.sqlite의 functions.rowid입니다. asm은 zlib 압축한 UTF-8 텍스트이며 긴 상수 표현은 235자에서 줄였습니다.
+- sites는 CALL_FUNCTION 계열 명령어별 기록입니다. offset은 바이트 위치, argc와 kwargs는 명시된 위치·키워드 인자 개수입니다. 별표 인자는 op에서 구분됩니다. edges 뷰에는 대상 경로와 이름이 붙습니다. linked.csv에는 단일 추정 연결만 들어 있습니다.
+- same_class는 self/cls의 같은 클래스 정의, module은 같은 파일 전역, qualified는 명시한 클래스, import는 가져온 이름, closure는 중첩 범위 일치입니다. 클래스 호출은 클래스 정의에 연결합니다. 동적 재정의나 상속으로 실제 대상은 달라질 수 있습니다.
+- builtin은 Python 2.7 내장 이름 추정, name_only는 이름만 일치, ambiguous는 범위 안에 복수 정의, unmapped는 일치 대상 없음, unknown은 호출 표현식 복원 실패입니다. possible은 후보 수입니다. 이름만 일치한 결과에는 무관한 동명 함수도 포함됩니다.
+- 분기 합류점에서는 가상 스택을 비웁니다. 이벤트 등록, 연산자, 프로퍼티, 엔진 내부 호출 및 실제 실행 빈도는 이 그래프만으로 판단할 수 없습니다.
+- 재생성은 기존 1~2단계와 같은 패키지로 ./relations.sh /경로/scripts.pkg 를 실행합니다. 새 버전이면 먼저 ./rebuild.sh /경로/scripts.pkg 를 실행합니다. Python 2.7로 코드 객체를 읽고 게임 모듈은 실행하지 않습니다. 신뢰하는 로컬 패키지만 사용하세요.
+
+## 게임 패치 후 전체 갱신
+
+게임 런처에서 패치가 끝난 뒤 아래 명령을 한 번 실행합니다. 실행 중 DB를 수정하는 프로그램은 닫아 주세요.
+
+```bash
+/home/choi/Game/wot-index/update.py
+```
+
+- 기본 입력은 새 볼륨2의 World_of_Tanks_ASIA/res/packages/scripts.pkg 입니다. 경로가 달라지면 첫 인자로 새 파일 경로를 따옴표 안에 넣습니다.
+- `--check`는 갱신 필요 여부만 검사합니다. 일치하면 종료 코드 0, 갱신이 필요하면 1입니다. `--force`는 분석 도구를 바꿨거나 결과를 다시 만들고 싶을 때 사용합니다.
+- 패키지 SHA-256과 보고서, 결과 파일 존재 여부 및 DB 함수 수를 확인합니다. 게임 버전만 바뀌고 스크립트가 같으면 생략합니다.
+- 별도 작업 폴더에서 1~4단계를 실행하고 무결성과 입력 변경 여부를 검증합니다. 검증 후 기존 결과를 previous- 접두사가 붙은 폴더에 보관하고 파일별로 교체합니다. 교체 도중 전원이 꺼지면 재실행하세요.
+- 백업은 자동 삭제하지 않습니다. 분석본 한 세트는 현재 약 400MB입니다. 원본 게임과 설치된 모드는 변경하지 않습니다.
+- 자동 감시나 정기 실행은 설정하지 않았습니다. 현재 클라이언트의 Python 2.7 형식용이며 형식이 바뀌면 추출기를 수정해야 할 수 있습니다.
