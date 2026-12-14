@@ -12,3 +12,4 @@
 *.pkg
 *.pyc
 __pycache__/
+/external/

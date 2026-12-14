@@ -1,8 +1,8 @@
 # Python 2.7. Read code objects without importing client modules.
 import json, marshal, types, zipfile, sys, imp
-def walk(c,scope,classes):
+def walk(c,scope,classes,top=False):
     name=c.co_name
-    if name!='<module>':
+    if not top:
         if c.co_names[:2] != ('__name__','__module__'):
             assert not c.co_code.endswith('\x52\x53')
             if not name.startswith('<'):
@@ -26,6 +26,6 @@ with zipfile.ZipFile(sys.argv[1]) as z, open('raw.jsonl','wb') as out, open('cla
         if not path.endswith('.pyc'):continue
         data=z.read(path)
         if data[:4]!=imp.get_magic():raise ValueError(path)
-        walk(marshal.loads(data[8:]),[],[])
+        walk(marshal.loads(data[8:]),[],[],True)
         files+=1
     print files

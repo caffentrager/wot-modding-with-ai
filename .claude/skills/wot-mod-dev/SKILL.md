@@ -16,6 +16,8 @@ The original examples use 2.4.2 (EU). The local index workflow was tested on 2.4
 6. **Appearance/effect mods only.** Do not read or change server-decided values or hidden information; point the user to the official prohibited-mods list before release.
 7. **Say what is unverified.** Anything not tested in game goes into the README and release notes as "not verified in game".
 
+Read `AGENTS.md` first. Use `tools/create_mod.py` for new mods and `lookup.py inspect` for signatures. See `docs/05-modssettings-api.md` for external indexes.
+
 ## Workflow
 1. Ask where the behaviour is seen (which vehicle/situation, where on screen, what: effect/sound/number). Ask once, concretely.
 2. Find a similar existing behaviour in the source (grep a distinctive name), then trace the call path up and down. Check whether the trigger is server-driven (hard or impossible to change) or client-side.

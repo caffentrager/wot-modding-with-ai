@@ -82,3 +82,18 @@ python3 lookup.py candidates 34611 -n 20
 - 별도 작업 폴더에서 1~4단계를 실행하고 무결성과 입력 변경 여부를 검증합니다. 검증 후 기존 결과를 previous- 접두사가 붙은 폴더에 보관하고 파일별로 교체합니다. 교체 도중 전원이 꺼지면 재실행하세요.
 - 백업은 자동 삭제하지 않습니다. 분석본 한 세트는 현재 약 400MB입니다. 원본 게임과 설치된 모드는 변경하지 않습니다.
 - 자동 감시나 정기 실행은 설정하지 않았습니다. 현재 클라이언트의 Python 2.7 형식용이며 형식이 바뀌면 추출기를 수정해야 할 수 있습니다.
+
+## 짧은 조회와 자동화
+
+저장소 루트 기준입니다. `inspect`에는 정확한 qual 또는 숫자 ID를 넣습니다. find는 부분 이름을 받습니다.
+
+```bash
+python3 tools/wot-index/lookup.py find _updateHealthMarker --json -n 5
+python3 tools/wot-index/lookup.py inspect VehicleMarkerPlugin._updateHealthMarker --json -n 5
+python3 tools/wot-index/diff.py tools/wot-index/previous-XXXXXXXX
+```
+
+- `node.id`는 조회 명령에 쓰는 ID입니다. `node.function_id`는 함수 카탈로그와 연결할 때만 씁니다. `function.parameters`는 기본값을 제외한 인자 이름입니다. `incoming`과 `outgoing`의 total과 truncated를 확인합니다. `-n`은 목록별 제한이며 asm에는 적용되지 않습니다.
+- find·symbol 검색 결과가 없거나 inspect가 한 대상으로 좁혀지지 않으면 종료 코드 1입니다. 잘못된 ID나 누락된 DB는 2입니다. 유효한 ID의 호출 관계가 0건이면 정상 종료합니다.
+- diff.py 첫 인자에는 실제 백업 폴더를 넣습니다. 두 번째 인자는 새 인덱스 폴더이며 생략 시 게임 DB를 씁니다. 경로와 전체 함수명 기준으로 추가·삭제·인자·참조 이름을 비교합니다. 같은 이름이 여러 번 정의되면 줄 순서로 비교합니다. 상수나 본문만 바뀌면 감지하지 못할 수 있습니다.
+- [외부 모드](../../docs/05-modssettings-api.md)는 `update.py --mod settings 파일.wotmod`로 생성하고 `lookup.py --mod settings find setModTemplate`로 조회합니다. Python 2.7 pyc가 있는 신뢰하는 패키지만 사용합니다. 결과는 `external/settings/`에 보관하며 게임과 모드 사이의 호출은 자동 연결하지 않습니다.

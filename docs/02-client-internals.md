@@ -55,7 +55,7 @@
 
 ## 설정창 (ModsSettings API, 선택 의존성)
 
-설정창을 열려면 ModsList API도 필요합니다. Hello World와 로컬 인덱스에는 두 API 모두 필요 없습니다. [자료와 의존성](03-resources.md)을 참고하세요.
+[설정창 예제와 설정 이전](05-modssettings-api.md)을 참고하세요. 설정창을 열려면 ModsList API도 필요합니다. Hello World와 로컬 인덱스에는 두 API 모두 필요 없습니다. [자료와 의존성](03-resources.md)을 참고하세요.
 
 - 예제 코드 기준: `from gui.modsSettingsApi import g_modsSettingsApi`, `setModTemplate(linkage, template, onChanged, onButton)`, `getModSettings(linkage, template)`, `registerCallback(...)`. 컨트롤 종류: `Slider`, `Dropdown`, `CheckBox`, `HotKey`.
 - **미확인**: 로드 순서(우리 모드가 먼저 로드될 수 있음), 슬라이더 음수 범위 표시, 2.4.2에서의 실제 동작. 로비 진입 시 한 번 더 등록을 시도하는 방식으로 대비했습니다.

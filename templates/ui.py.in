@@ -1,0 +1,27 @@
+# coding: utf-8
+from PlayerEvents import g_playerEvents
+from debug_utils import LOG_CURRENT_EXCEPTION
+
+_active = False
+
+
+def on_lobby(*args, **kwargs):
+    try:
+        from gui import SystemMessages
+        SystemMessages.pushMessage('[__MOD__] ready')
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
+
+
+def init():
+    global _active
+    if not _active:
+        g_playerEvents.onAccountShowGUI += on_lobby
+        _active = True
+
+
+def fini():
+    global _active
+    if _active:
+        g_playerEvents.onAccountShowGUI -= on_lobby
+        _active = False

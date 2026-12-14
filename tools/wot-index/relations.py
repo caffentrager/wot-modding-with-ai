@@ -24,6 +24,7 @@ byname=defaultdict(list)
 byfull=defaultdict(list)
 imports=defaultdict(dict)
 def module(p):
+    p=p.removeprefix('res/')
     return '.'.join(p[:-4].split('/')[2:]).removesuffix('.__init__')
 def unmangle(s,owner):
     prefix='_'+owner.lstrip('_')+'__'

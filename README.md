@@ -4,10 +4,25 @@
 
 **English summary** — Build a sample WoT mod with Python 2.7 or index an installed client's `scripts.pkg` on Linux with Wine. The index supports function search, disassembly and static call analysis. Game files and generated databases stay local.
 
+## AI와 시작하기
+
+[AGENTS.md](AGENTS.md)의 순서를 따릅니다. Linux에서 [환경 준비](tools/wot-index/README.md)를 마쳤다면 아래 명령으로 새 모드를 만들 수 있습니다. my_demo는 원하는 고유 이름으로 바꾸세요.
+
+```bash
+python3 tools/doctor.py
+python3 tools/create_mod.py my_demo --template settings
+./tools/build.sh my_demo 0.1.0
+```
+
+생성기는 기존 폴더를 덮어쓰지 않습니다. `basic`은 로그, `settings`는 설정창, `hotkey`는 F8 입력, `ui`는 로비 알림 예제입니다. 게임 동작은 별도 확인이 필요합니다.
+
 ## 무엇부터 할까요?
 
 | 목적 | 시작점 |
 |---|---|
+| 설정창 붙이기 | [ModsSettings API](docs/05-modssettings-api.md) · [예제](mods/settings_demo) |
+| 기능과 이벤트 찾기 | [API 사전](docs/api/README.md) · [훅 패턴](docs/06-hook-patterns.md) |
+| 문제 해결 | [오류별 조치](docs/07-debugging.md) · [테스트](docs/08-testing.md) |
 | 첫 모드 만들기 | [Hello World](mods/hello_world) · [빌드 스크립트](tools/build.py) |
 | AI와 함께 훅 후보 조사하기 | [작업 순서와 프롬프트](docs/01-ai-workflow.md) |
 | 체력바와 충돌 효과 이해하기 | [클라이언트 구조와 버전별 확인 범위](docs/02-client-internals.md) |

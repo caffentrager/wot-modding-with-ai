@@ -1,0 +1,28 @@
+# coding: utf-8
+import Keys
+from gui import InputHandler
+from debug_utils import LOG_NOTE, LOG_CURRENT_EXCEPTION
+
+_handler = None
+
+
+def on_key(event):
+    try:
+        if event.key == Keys.KEY_F8:
+            LOG_NOTE('[__MOD__] F8')
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
+
+
+def init():
+    global _handler
+    if _handler is None and InputHandler.g_instance is not None:
+        InputHandler.g_instance.onKeyDown += on_key
+        _handler = InputHandler.g_instance
+
+
+def fini():
+    global _handler
+    if _handler is not None:
+        _handler.onKeyDown -= on_key
+        _handler = None

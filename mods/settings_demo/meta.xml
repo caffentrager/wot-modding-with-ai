@@ -1,0 +1,6 @@
+<root>
+  <id>local.settings_demo</id>
+  <version>{{VERSION}}</version>
+  <name>settings_demo</name>
+  <description>settings example</description>
+</root>

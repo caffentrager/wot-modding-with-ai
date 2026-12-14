@@ -4,9 +4,10 @@ import argparse, fcntl, hashlib, os, shutil, sqlite3, subprocess, tempfile
 from pathlib import Path
 from contextlib import closing
 
-root = Path(__file__).resolve().parent
+source = Path(__file__).resolve().parent
+root = source
 def default_package():
-    path = root.parent / '.wot-local' / 'scripts.path'
+    path = source.parent / '.wot-local' / 'scripts.path'
     return os.environ.get('WOT_SCRIPTS_PKG') or (path.read_text().strip() if path.is_file() else None)
 
 outputs = 'raw.jsonl classes.jsonl functions.sqlite primary.csv secondary.csv battle.csv summary.md code.tmp relations.sqlite linked.csv relations.md'.split()
@@ -61,32 +62,44 @@ def publish(stage):
     print('이전 결과 보관:',backup)
 
 def main():
+    global root
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('package',nargs='?',default=default_package(),type=Path)
+    parser.add_argument('package',nargs='?',default=None,type=Path)
+    parser.add_argument('--mod',help='신뢰하는 .wotmod를 저장할 별도 인덱스 이름')
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--check',action='store_true',help='상태만 확인')
     mode.add_argument('--force',action='store_true',help='변경이 없어도 재구축')
     args=parser.parse_args()
+    if not args.package and not args.mod and default_package():
+        args.package=Path(default_package())
     if not args.package:
         parser.error('scripts.pkg 경로를 인자로 지정하거나 WOT_SCRIPTS_PKG를 설정하세요.')
     pkg=args.package.resolve()
     if not pkg.is_file():
         raise SystemExit('패키지 경로와 드라이브 연결을 확인하세요: '+str(pkg))
+    if args.mod:
+        import re
+        if not re.fullmatch('[a-zA-Z0-9_-]+',args.mod) or pkg.suffix.lower()!='.wotmod':
+            parser.error('--mod NAME requires a .wotmod and a simple name')
+        root=source/'external'/args.mod
+        root.mkdir(parents=True,exist_ok=True)
+    elif pkg.suffix.lower()=='.wotmod':
+        parser.error('외부 모드에는 --mod NAME을 지정하세요')
     with (root/'.update.lock').open('a') as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError: raise SystemExit('이미 갱신 작업이 실행 중입니다.')
         sha=digest(pkg)
-        print('scripts.pkg SHA-256:',sha,flush=True)
+        print(pkg.name,'SHA-256:',sha,flush=True)
         if not args.force and valid(root,sha):
             print('현재 패키지와 일치합니다. 재구축 생략.')
             return
         if args.check:
             print('갱신이 필요합니다.')
             raise SystemExit(1)
-        with tempfile.TemporaryDirectory(prefix='.wot-stage-',dir=root.parent) as tmp:
+        with tempfile.TemporaryDirectory(prefix='.wot-stage-',dir=source.parent) as tmp:
             stage=Path(tmp)
             for name in tools:
-                shutil.copy2(root/name,stage/name)
+                shutil.copy2(source/name,stage/name)
             snap=stage/'scripts.pkg'
             shutil.copyfile(pkg,snap)
             if digest(snap)!=sha: raise SystemExit('복사 중 원본 변경. 패치 완료 후 다시 실행하세요.')

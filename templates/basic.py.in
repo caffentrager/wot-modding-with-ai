@@ -1,0 +1,10 @@
+# coding: utf-8
+from debug_utils import LOG_NOTE
+
+
+def init():
+    LOG_NOTE('[__MOD__] loaded')
+
+
+def fini():
+    pass

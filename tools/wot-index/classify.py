@@ -2,6 +2,7 @@ import collections,csv,hashlib,json,sqlite3,sys,zipfile
 from pathlib import Path
 from contextlib import ExitStack
 def classify(p):
+    if p.startswith('res/scripts/'):return 'primary','외부 모드'
     if p.startswith(('scripts/common/Lib/','scripts/common/site-packages/')):
         return 'secondary','라이브러리'
     if '/gui/impl/gen/' in p or '/gui/Scaleform/genConsts/' in p:
