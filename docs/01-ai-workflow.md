@@ -1,6 +1,6 @@
 # AI와 WoT 모드 만들기: 작업 순서
 
-> English summary: Don't let the AI guess the game's API from memory. Give it the client's Python source to read, make it find the exact function to hook, keep hooks small and reversible, build with Python 2.7, test in game, and feed `python.log` back. Mark anything not verified in game.
+> English summary: Don't let the AI guess the game's API from memory. Use the local index or matching reference source, make it find the exact function to hook, keep hooks small and reversible, build with Python 2.7, test in game, and feed `python.log` back. Mark anything not verified in game.
 
 [wot-ramming-fx](https://github.com/caffentrager/wot-ramming-fx)를 만들 때 실제로 쓴 흐름입니다.
 
@@ -12,16 +12,17 @@
 
 사용자가 "체력바 쪽"이라고 답해 준 덕분에 후보(머리 위 체력바 / 아군 패널 / 파괴 연출)를 좁힐 수 있었습니다. AI가 되묻는 질문에는 위치부터 답하세요.
 
-## 2. 클라이언트 소스를 로컬에 받아 AI가 직접 읽게 한다
-AI는 WoT 내부 함수 이름과 인자를 기억에 의존하면 자주 틀립니다. 소스를 받아 두고 **파일에서 확인한 것만** 쓰게 하세요.
-- [tools/fetch-client-source.ps1](../tools/fetch-client-source.ps1): 필요한 폴더만 부분 클론합니다.
-- 웹 도구로 GitHub API 트리를 읽으려다 용량 제한(10MB)에 걸렸습니다. 로컬 부분 클론이 훨씬 빠르고 정확했습니다.
-- 용량이 큰 다운로드는 AI가 시작하기 전에 허락을 구하게 하세요.
+## 2. 설치 버전과 조사 자료를 맞춘다
+
+게임 폴더의 `version.xml`에서 버전·빌드·지역을 기록하세요. 설치된 패키지와 다른 지역의 참고 소스를 같이 볼 때는 어느 쪽에서 확인한 정보인지 구분합니다.
+
+- **설치한 게임을 기준으로 조사할 때**는 [로컬 인덱스](../tools/wot-index/README.md)를 갱신하고 [호출 경로 실습](04-local-index.md)처럼 정의와 호출자를 찾습니다. 예제 빌드에는 DB가 필요 없습니다.
+- **원본에 가까운 Python 또는 AS3 문맥이 필요할 때**는 이미 가지고 있는 `ref/wot-src`를 확인합니다. [부분 복제 스크립트](../tools/fetch-client-source.ps1)는 외부 저장소의 EU 브랜치를 기본으로 사용합니다. 필요한 경우에만 다운로드합니다.
 
 ## 3. 고유한 문자열로 훅 위치를 찾는다
 게임에 이미 있는 비슷한 동작을 찾아 그 코드 경로를 거슬러 올라갑니다.
 - 예: KR-1의 램밍 체력바 이펙트 → `improvedRamming` 같은 이름을 grep → `_updateHealthMarker`의 인자 → AS3 `VehicleMarker.updateHealth`의 조건.
-- 호출 경로를 끝까지 따라가서 **누가 호출하는지**(서버 이벤트인지, 클라이언트 함수인지)도 확인합니다. 서버가 보내는 이벤트는 모드로 바꾸기 어렵습니다.
+- 호출 경로를 끝까지 따라가서 **누가 호출하는지**(서버 이벤트인지, 클라이언트 함수인지)도 확인합니다. 호출자가 검색되지 않아도 서버 이벤트라고 단정할 수 없습니다. 이벤트 등록과 엔진 콜백 여부도 확인합니다.
 - AI에게 "근거 파일과 줄 번호를 같이 적어라"고 요구하면 추측을 가려내기 쉽습니다.
 
 ## 4. 작고 되돌릴 수 있게 훅한다
@@ -41,14 +42,14 @@ AI는 WoT 내부 함수 이름과 인자를 기억에 의존하면 자주 틀립
 
 ## 7. 배포
 - GitHub **Releases**에 `.wotmod`를 첨부합니다. (Packages는 모드 배포에 맞지 않았습니다.)
-- 릴리스를 "프리릴리스"로 올리면 저장소 오른쪽 Releases 칸에 보이지 않습니다. 정식 릴리스 + Latest로 올리세요.
-- 저장소에는 게임 파일, 클라이언트 소스, 빌드 결과물(`dist/`)을 넣지 않습니다.
+- 릴리스 설명에는 테스트한 지역·빌드, 의존 모드, 설치·제거 방법과 게임에서 검증하지 못한 항목을 기록합니다.
+- 저장소에는 게임 파일, 클라이언트 소스, 로컬 인덱스와 백업, 빌드 결과물(`dist/`)을 넣지 않습니다.
 
 ## 프롬프트 예시
 ```text
-이 프로젝트는 월드 오브 탱크 2.4.2 클라이언트 모드(Python 2.7)입니다.
-참고용 클라이언트 소스는 ref/wot-src에 있습니다. 함수 이름과 인자는 기억에 의존하지 말고
-반드시 이 소스에서 확인하고, 근거로 파일 경로와 줄 번호를 같이 적어 주세요.
+분석 대상은 <지역·버전·빌드>입니다. tools/wot-index에서 정의와 호출 지점을 찾고
+근거로 패키지 내부 경로, 줄 번호와 오프셋을 적어 주세요.
+추정한 연결과 게임에서 확인한 동작을 구분하고 외부 다운로드는 하지 마세요.
 
 목표: <게임에서 보이는 동작을 한두 문장으로>
 먼저 코드 경로를 조사해서 훅 후보와 위험(서버 이벤트인지, 다른 모드와 충돌 가능성)을 알려 주세요.
@@ -62,7 +63,7 @@ python.log의 해당 부분입니다. 모드는 [모드이름] 접두어로 로�
 
 ## 프로젝트 지침(CLAUDE.md 등)에 넣어 둘 만한 내용
 - 모드는 Python 2.7 문법/바이트코드. 빌드는 `tools/build.py`를 Python 2.7로 실행.
-- 클라이언트 API는 `ref/wot-src`에서 확인한 것만 사용.
+- 클라이언트 API는 해당 빌드의 인덱스 또는 버전을 확인한 참고 소스에서 검증.
 - 모든 훅은 원본 호출 유지 + `try/except` + `[모드이름]` 로그.
 - 게임에서 확인하지 않은 동작은 문서에 "미확인"으로 표시.
 

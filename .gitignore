@@ -4,3 +4,7 @@ tools/_download/
 build/
 dist/
 *.pyc
+
+/tools/.wot-stage-*/
+/tools/.wot-wine/
+/tools/.wot-local/

@@ -1,4 +1,39 @@
-# WoT ASIA 2.4.2.1 함수 카탈로그
+# WoT 로컬 함수 인덱스
+
+설치한 게임의 `res/packages/scripts.pkg`를 읽어 이 디렉터리에 검색 DB를 만듭니다. 모듈을 실행하지 않고 Python 2.7 코드 객체를 읽습니다. 신뢰하는 로컬 패키지만 사용하세요.
+
+## 첫 실행
+
+Linux에서 Bash, Wine, Python 3.11 이상과 저장소의 Windows용 Python 2.7.18을 사용합니다. [PowerShell 준비 스크립트](../setup-python27.ps1)로 준비한 `tools/py27/` 폴더를 그대로 사용할 수 있습니다. 이미 가지고 있는 NuGet 패키지를 쓸 때는 저장소 루트에서 `python3 -m zipfile -e /경로/python2.zip tools/py27`로 풉니다. 실행 파일이 `tools/py27/tools/python.exe`에 있는지 확인하세요.
+
+```bash
+# 저장소 루트에서 실행
+export WOT_SCRIPTS_PKG="/게임폴더/res/packages/scripts.pkg"
+./tools/wot-index/update.py
+python3 tools/wot-index/lookup.py find VehicleMarkerPlugin._updateHealthMarker
+```
+
+경로 우선순위는 명령행 인자, `WOT_SCRIPTS_PKG`, `tools/.wot-local/scripts.path` 순입니다. 매번 경로를 지정하고 싶지 않다면 아래처럼 절대 경로를 한 줄로 저장하세요.
+
+```bash
+mkdir -p tools/.wot-local
+printf '%s\n' "$WOT_SCRIPTS_PKG" > tools/.wot-local/scripts.path
+```
+
+`runtime.sh`는 `tools/.wot-local/bin`을 PATH 앞에 추가합니다. Wine을 별도로 설치했다면 그 자리에 Wine의 bin 디렉터리를 심볼릭 링크로 연결할 수 있습니다. Wine 환경은 `WINEPREFIX`, `tools/.wot-local/prefix`, `tools/.wot-wine` 순으로 선택합니다. Windows 경로 `Z:`가 Linux 루트에 연결된 환경을 전제로 합니다. 로컬 설정과 생성물은 Git에서 제외합니다.
+
+## 분석 범위
+
+| 단계 | 결과 | ASIA 2.4.2.1 #1014 예시 |
+|---|---|---|
+| 1. 정의 추출 | 파일, 클래스, 이름 있는 함수 | 파일 8,686개, 클래스 20,531개, 함수 125,511개 |
+| 2. 이름 추출 | 인자, 지역 및 참조 이름 | `functions.sqlite` |
+| 3. 디스어셈블 | 모듈·클래스·람다 등을 포함한 코드 객체 | 160,045개 객체, 명령어 5,066,946개 |
+| 4. 정적 호출 분석 | `relations.sqlite` | 호출 지점 437,521개 중 단일 대상 추정 106,195개 |
+
+Python 소스 복원과 실행 시간 측정은 포함하지 않습니다. [호출 경로 검색 실습](../../docs/04-local-index.md)에서 실제 예를 확인하세요.
+
+## 함수 카탈로그
 
 summary.md에 입력 패키지의 해시와 집계가 있습니다. functions.sqlite의 functions와 classes 테이블에서 각각 함수와 클래스 정의를 검색할 수 있습니다. CSV는 UTF-8 BOM 형식입니다. battle.csv는 primary.csv 안의 전투·차량·리플레이 항목만 담습니다.
 
@@ -10,11 +45,11 @@ summary.md에 입력 패키지의 해시와 집계가 있습니다. functions.sq
 - 이름 있는 중첩 함수와 메서드를 포함합니다. 모듈, 람다, 생성식 등은 제외합니다. 클래스는 Python 2.7 클래스 본문의 이름 테이블을 기준으로 분리했습니다.
 - 분류는 classify.py의 경로 규칙으로 정합니다. secondary에도 UI 연결에 필요한 코드가 있습니다. 실제 실행 빈도나 사용 여부를 측정한 결과는 아닙니다.
 
-분류만 변경하려면 이 폴더에서 python3 classify.py /경로/scripts.pkg 를 같은 패키지로 실행합니다. 전체 갱신은 ./rebuild.sh 또는 ./rebuild.sh /경로/scripts.pkg 로 진행합니다. 기존 결과를 교체하므로 이전 버전을 보관하려면 먼저 복사합니다.
+분류만 변경하려면 이 폴더에서 python3 classify.py /경로/scripts.pkg 를 같은 패키지로 실행합니다. `./rebuild.sh`는 1~2단계만 수행합니다. 전체 갱신에는 `./update.py`를 사용하세요. 기존 결과를 교체하므로 이전 버전을 보관하려면 먼저 복사합니다.
 
 ## 3~4단계 디스어셈블과 호출 관계
 
-같은 폴더에서 다음 명령으로 검색합니다. ID는 이번 패키지 기준이며 업데이트하면 바뀔 수 있습니다.
+`tools/wot-index/` 안에서 다음 명령으로 검색합니다. ID는 이번 패키지 기준이며 업데이트하면 바뀔 수 있습니다.
 
 ```bash
 python3 lookup.py find ArmorFlashlightBattleController._setSettings
@@ -38,11 +73,11 @@ python3 lookup.py candidates 34611 -n 20
 게임 런처에서 패치가 끝난 뒤 아래 명령을 한 번 실행합니다. 실행 중 DB를 수정하는 프로그램은 닫아 주세요.
 
 ```bash
-/home/choi/Game/wot-index/update.py
+./update.py
 ```
 
-- 기본 입력은 새 볼륨2의 World_of_Tanks_ASIA/res/packages/scripts.pkg 입니다. 경로가 달라지면 첫 인자로 새 파일 경로를 따옴표 안에 넣습니다.
-- `--check`는 갱신 필요 여부만 검사합니다. 일치하면 종료 코드 0, 갱신이 필요하면 1입니다. `--force`는 분석 도구를 바꿨거나 결과를 다시 만들고 싶을 때 사용합니다.
+- 위 명령은 `tools/wot-index/`에서 실행합니다. 경로를 저장하지 않았다면 `./update.py "/게임폴더/res/packages/scripts.pkg"`로 실행하세요.
+- `--check`는 갱신 필요 여부만 검사합니다. 일치하면 종료 코드 0입니다. 갱신 필요와 일부 오류가 모두 1을 반환하므로 출력도 확인하세요. `--force`는 분석 도구를 바꿨거나 결과를 다시 만들고 싶을 때 사용합니다.
 - 패키지 SHA-256과 보고서, 결과 파일 존재 여부 및 DB 함수 수를 확인합니다. 게임 버전만 바뀌고 스크립트가 같으면 생략합니다.
 - 별도 작업 폴더에서 1~4단계를 실행하고 무결성과 입력 변경 여부를 검증합니다. 검증 후 기존 결과를 previous- 접두사가 붙은 폴더에 보관하고 파일별로 교체합니다. 교체 도중 전원이 꺼지면 재실행하세요.
 - 백업은 자동 삭제하지 않습니다. 분석본 한 세트는 현재 약 400MB입니다. 원본 게임과 설치된 모드는 변경하지 않습니다.

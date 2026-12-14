@@ -5,9 +5,12 @@ from pathlib import Path
 from contextlib import closing
 
 root = Path(__file__).resolve().parent
-default = '/run/media/choi/새 볼륨2/Wargaming.net/World_of_Tanks_ASIA/res/packages/scripts.pkg'
+def default_package():
+    path = root.parent / '.wot-local' / 'scripts.path'
+    return os.environ.get('WOT_SCRIPTS_PKG') or (path.read_text().strip() if path.is_file() else None)
+
 outputs = 'raw.jsonl classes.jsonl functions.sqlite primary.csv secondary.csv battle.csv summary.md code.tmp relations.sqlite linked.csv relations.md'.split()
-tools = 'rebuild.sh relations.sh extract.py classify.py dump27.py relations.py report.py'.split()
+tools = 'runtime.sh rebuild.sh relations.sh extract.py classify.py dump27.py relations.py report.py'.split()
 
 def digest(path):
     with path.open('rb') as f:
@@ -35,6 +38,10 @@ def valid(folder, sha, full=False):
 
 def publish(stage):
     # Preserve the prior files by hard link before replacing any names.
+    if not any((root/name).exists() for name in outputs):
+        for name in outputs:
+            (stage/name).replace(root/name)
+        return
     backup=Path(tempfile.mkdtemp(prefix='previous-',dir=root))
     for name in outputs:
         if (root/name).is_file():
@@ -55,11 +62,13 @@ def publish(stage):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('package',nargs='?',default=default,type=Path)
+    parser.add_argument('package',nargs='?',default=default_package(),type=Path)
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--check',action='store_true',help='상태만 확인')
     mode.add_argument('--force',action='store_true',help='변경이 없어도 재구축')
     args=parser.parse_args()
+    if not args.package:
+        parser.error('scripts.pkg 경로를 인자로 지정하거나 WOT_SCRIPTS_PKG를 설정하세요.')
     pkg=args.package.resolve()
     if not pkg.is_file():
         raise SystemExit('패키지 경로와 드라이브 연결을 확인하세요: '+str(pkg))
