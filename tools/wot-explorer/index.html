@@ -1,0 +1,199 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WoT Explorer · 함수와 이벤트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151c;color:#e1e8ef;font:15px/1.6 "Malgun Gothic",sans-serif}
+header,button{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:16px 3%;background:#181f29;border-bottom:1px solid #35404d}
+strong{color:#ffbc65;letter-spacing:2px}small,p,footer{color:#a1b1c4}
+main{display:grid;grid-template-columns: minmax(300px,33%) 1fr;height:calc(100vh - 60px)}
+aside,section{padding:24px;overflow:auto}aside{border-right:1px solid #35404d;display:flex;flex-direction:column}
+nav{overflow:auto}button,input{background:transparent;color:inherit;width:100%;padding:11px;border:0;text-align:left;font:14px Consolas,monospace;cursor:pointer}
+input{border:1px solid #455467;border-radius:6px;cursor:text;background:#0c1016}
+button:hover{background:#202c3a}button[aria-pressed=true]{background:#32302c;color:#ffbc65;box-shadow:inset 3px 0 #ffbc65}
+span,article,h2{overflow-wrap:anywhere}h2{margin:4px 0 14px;font: bold 24px Consolas,monospace}
+article{padding:16px 20px;background:#19222d;border:1px solid #2b3848;margin:10px 0;border-radius:8px}
+code{color:#7ce2c1;font:16px Consolas,monospace}footer{font:13px/1.6 Consolas,monospace;margin-top:8px}
+@media(max-width:760px){main{display:block}aside{height:38vh}section,aside{padding:14px}header small{display:none}}
+section{background:radial-gradient(#25303d 1px,transparent 1px) 0 0/20px 20px}
+h2{border-left:4px solid #ffbc65;padding:12px 16px;background:#252729;color:#ffd596;border-radius:4px}
+.tree{margin-left:14px;padding-left:24px;border-left:2px solid #425d70;display:flow-root}
+.branch{position:relative;margin:14px 0}
+.branch:before{content:'➜';position:absolute;left:-26px;top:17px;color:#81a6be;line-height:1;width:25px;text-align:right;background:linear-gradient(#425d70,#425d70) left center/16px 2px no-repeat}
+.branch article{margin:0;padding:12px 16px;max-width:820px}
+.branch button{padding:6px 0;color:#93cfff;border-top:1px solid #33404f;margin-top:10px;justify-content:flex-start}
+.branch button:hover{color:white;background:#203246}
+.branch small{display:block;color:#91b7d1}
+.branch .unknown{border-style:dashed;color:#acb7c3;font:14px/1.6 Consolas,monospace}
+.branch .loop{color:#ffbc65}
+[hidden]{display:none}
+select{background:#19222d;border:1px solid #455467;border-radius:6px;color:#eef6ff;padding:9px;min-width:0;flex:1}
+.filters,#quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#quick button,#pages button{font:13px inherit;width:auto;padding:5px 9px;color:#9fd3ff;background:#1d3041;border-radius:5px}
+#quick{margin:10px 0 0}#pages{display:flex;justify-content:space-between;align-items:center;padding-top:10px}
+button:disabled{opacity:.35}nav{flex:1;min-height:70px}nav button{border-bottom:1px solid #202b38}
+nav small{flex-shrink:0}#count{margin:10px 0;font-size:13px}
+details,section p{font-size:14px;overflow-wrap:anywhere}summary{cursor:pointer;color:#9fd3ff}
+details{padding:10px 0}section code{overflow-wrap:anywhere}
+@media(max-width:760px){aside{height:52vh;min-height:335px}}
+</style>
+<header><b><strong>WOT</strong> &nbsp; Explorer　/　클라이언트 인덱스</b><small>읽기 전용 · scripts.pkg　INDEX_HASH</small></header>
+<main><aside><div class="filters">
+<select id="mode" aria-label="검색 범위"><option value="all">통합 검색</option><option value="name">함수 · 클래스</option><option value="params">매개변수</option><option value="symbols">참조 심볼</option><option value="path">파일 경로</option><option value="event">이벤트</option></select>
+<select id="category" aria-label="분류"><option value="">전체 분류</option></select></div>
+<input id="query" type="search" placeholder="검색어 여러 개는 공백으로 구분" aria-label="검색어">
+<div id="quick"></div><p id="count">로컬 인덱스를 읽는 중…</p><nav></nav>
+<div id="pages"><button id="prev">← 이전</button><small id="page"></small><button id="next">다음 →</button></div></aside>
+<section><small id="kind">함수 탐색</small><h2></h2><div id="results"></div></section></main>
+<script>
+async function start(){
+ const bytes=Uint8Array.from(atob('EVENT_DATA'),c=>c.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const [data,graph]=await new Response(stream).json();
+const $=s=>document.querySelector(s);
+function add(parent,tag,value){
+ const el=document.createElement(tag);el.textContent=value;parent.append(el);return el;
+}
+function branch(parent){
+ const wrap=add(parent,'div','');wrap.className='branch';
+ return [wrap,add(wrap,'article','')];
+}
+function draw(parent,id,trail,label,registration){
+ const [wrap,card]=branch(parent);
+ const [name,path,line,calls]=graph[id];
+ add(card,'small',label);
+ add(card,'code',name+(graph[id].length>4?'('+graph[id][4]+')':''));
+ add(card,'footer',path+' · '+line+'행');
+ if(registration)add(card,'footer',registration);
+ if(trail.includes(id)){
+  add(card,'div','↶ 순환 호출 · 앞서 나온 함수').className='loop';return;
+ }
+ if(!calls.length){add(card,'small','기록된 호출 없음');return}
+ const linked=calls.filter(c=>c[1]).length;
+ const toggle=add(card,'button','');
+ const children=add(wrap,'div','');children.className='tree';
+ function expand(open){
+  children.hidden=!open;
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.textContent=open?'− 하위 호출 접기':'+ 호출 '+calls.length+'건 펼치기 · 연결 '+linked+' / 미확정 '+(calls.length-linked);
+  if(!open || children.childElementCount)return;
+  calls.forEach(([at,target,expr,method],n)=>{
+   const caption=(n+1)+' · '+at+'행 · '+(expr||'?')+' · '+method;
+   if(target)draw(children,target,[...trail,id],caption);
+   else{
+    const [,leaf]=branch(children);leaf.className='unknown';
+    leaf.textContent=caption+' · 대상 미확정';
+   }
+  });
+ }
+ toggle.onclick=()=>expand(children.hidden);
+ expand(!trail.length && parent.dataset.single==='true');
+}
+function select(btn,key){
+ document.querySelector('section').scrollTop=0;
+ $('button[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+ btn?.setAttribute('aria-pressed','true');
+ $('h2').textContent=key || '검색 결과가 없습니다';
+ const box=$('#results');box.replaceChildren();
+ if(!key)return;
+ if(typeof key==='number'){detail(box,key);return}
+ const rows=data[key];
+ add(box,'p','등록 '+rows.length+'건 · 같은 이름의 이벤트를 묶었습니다. 화살표는 호출 관계이며 번호는 코드에 나타난 순서입니다. 실제 실행 순서는 조건에 따라 달라집니다.');
+ const tree=add(box,'div','');tree.className='tree';
+ tree.dataset.single=String(rows.length===1 && rows[0][4].length===1);
+ for(const [name,path,owner,line,defs] of rows){
+  const reg='등록 · '+owner+' · '+line+'행';
+  if(!defs.length){
+   const [,card]=branch(tree);add(card,'code',name);
+   add(card,'footer',reg+' · '+path);add(card,'small','같은 파일에서 정의를 찾지 못함');
+  }
+  defs.forEach(id=>draw(tree,id,[],defs.length>1?'등록 함수 후보':'등록 함수',reg));
+ }
+ add(box,'p','정적 분석 범위 · on… += self.메서드 또는 전역 함수의 직접 등록만 표시합니다. 실제 실행 여부는 확인되지 않습니다.');
+}
+const ids=[],categories=new Set(),incoming=new Map();
+for(const k of Object.keys(graph)){
+ const node=graph[k];
+ if(node.length>4){ids.push(+k);categories.add(node[6])}
+ for(const [line,target] of node[3]){
+  if(!target)continue;
+  if(!incoming.has(target))incoming.set(target,[]);
+  incoming.get(target).push([+k,line]);
+ }
+}
+function detail(box,id){
+ const [name,path,line,calls,params,symbols,category]=graph[id];
+ add(box,'small',[category,'ID '+id,path+' · '+line+'행'].join('  /  '));
+ const args=add(box,'article','');
+ add(args,'small','매개변수');
+ add(args,'code',params||'없음');
+ const refs=add(args,'details','');
+ add(refs,'summary','참조 심볼');
+ add(refs,'footer',symbols||'없음');
+ refs.open=mode.value==='symbols';
+ const parents=incoming.get(id)||[];
+ const callers=add(box,'details','');
+ add(callers,'summary','호출한 위치 '+parents.length+'곳');
+ callers.ontoggle=()=>{
+  if(!callers.open||callers.childElementCount>1)return;
+  for(const [src,at] of parents){
+   const b=add(callers,'button',graph[src][0]+' · '+at+'행');
+   b.title=graph[src][1];
+   b.onclick=()=>{mode.value='all';categorySelect.value='';query.value='#'+src;render()};
+  }
+ };
+ add(box,'p','아래 번호는 코드상의 호출 순서입니다. 정적 분석만으로 실제 실행이나 데이터 수신 여부를 확인할 수 없습니다.');
+ const tree=add(box,'div','');tree.className='tree';tree.dataset.single='true';
+ draw(tree,id,[],'하위 호출 '+calls.length+'건');
+}
+const mode=$('#mode'),query=$('#query'),categorySelect=$('#category');
+for(const cat of [...categories].sort())add(categorySelect,'option',cat).value=cat;
+let matches=[],page=0,timer;
+const size=60;
+function showPage(){
+ const nav=$('nav');nav.replaceChildren();
+ const slice=matches.slice(page*size,(page+1)*size);
+ for(const key of slice){
+  const b=add(nav,'button',''),event=typeof key==='string';
+  add(b,'span',event?key:graph[key][0]);
+  add(b,'small',event?data[key].length+'건':'#'+key);
+  if(!event)b.title=graph[key][4]+' · '+graph[key][1];
+  b.onclick=()=>select(b,key);
+ }
+ $('#prev').disabled=!page;$('#next').disabled=(page+1)*size>=matches.length;
+ $('#page').textContent=matches.length?(page+1)+' / '+Math.ceil(matches.length/size):'—';
+ nav.scrollTop=0;select(nav.firstChild,slice[0]);
+}
+function render(){
+ const m=mode.value,q=query.value.trim().toLowerCase(),terms=q.split(/\s+/);
+ const event=m==='event',cat=categorySelect.value;
+ categorySelect.disabled=event;
+ $('#kind').textContent=event?'이벤트 호출 흐름':'함수 상세 · 호출 관계';
+ if(event)matches=Object.keys(data).filter(k=>terms.every(t=>k.toLowerCase().includes(t))).sort();
+ else if(/^#\d+$/.test(q))matches=graph[+q.slice(1)]?[+q.slice(1)]:[];
+ else{
+  const fields={all:[0,4,5,1],name:[0],params:[4],symbols:[5],path:[1]}[m];
+  const priority=[],rest=[];
+  for(const id of ids){
+   const row=graph[id];
+   if(cat && row[6]!==cat)continue;
+   if(q && !terms.every(t=>fields.some(i=>row[i].toLowerCase().includes(t))))continue;
+   const exact=q && fields.some(i=>row[i].toLowerCase().split(/[, .]+/).includes(q)||row[i].toLowerCase()===q);
+   (exact?priority:rest).push(id);
+  }
+  matches=priority.concat(rest);
+ }
+ $('#count').textContent=(event?'이벤트 ':'검색 결과 ')+matches.length.toLocaleString()+'개';
+ page=0;showPage();
+}
+for(const [title,field,text] of [['시간','params','timeLeft'],['기준값','params','baseTime'],['진행도','params','progress'],['상태','params','state'],['변화량','params','delta'],['UI','symbols','marker'],['이벤트','event','']]){
+ add($('#quick'),'button',title).onclick=()=>{mode.value=field;query.value=text;categorySelect.value='';render()};
+}
+$('#prev').onclick=()=>{page--;showPage()};
+$('#next').onclick=()=>{page++;showPage()};
+query.oninput=()=>{clearTimeout(timer);timer=setTimeout(render,160)};
+mode.onchange=categorySelect.onchange=render;
+render();
+}
+start().catch(e=>{document.querySelector('#count').textContent='인덱스 오류 · '+e.message;console.error(e)});
+</script></html>
